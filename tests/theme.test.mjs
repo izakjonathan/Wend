@@ -19,3 +19,13 @@ test('contrast warning differentiates readable and low-contrast pairs',()=>{
   assert.deepEqual(lowContrast(defaults),[]);
   assert.ok(lowContrast({...defaults,ink:defaults.bg}).includes('Main text'));
 });
+
+test('publish validation allows only a complete known palette of hex colors',async()=>{
+  const {validPalette,themeProperties}=await import('../lib/theme.mjs');
+  assert.equal(validPalette({...defaults}),true);
+  assert.equal(validPalette({bg:'#ffffff'}),false);
+  assert.equal(validPalette({...defaults,unknown:'#ffffff'}),false);
+  assert.equal(validPalette({...defaults,bg:'red;display:none'}),false);
+  assert.equal(themeProperties({...defaults,bg:'#101010'}).colorScheme,'dark');
+  assert.equal(themeProperties({...defaults,bg:'red;display:none'})['--bg'],defaults.bg);
+});

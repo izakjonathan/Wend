@@ -351,3 +351,18 @@ dialog p { font-size: .93rem; margin-block: 10px }
   .settings-dialog { padding-bottom: max(14px,env(safe-area-inset-bottom)) }
   .studio-footer { bottom: calc(-1 * max(14px,env(safe-area-inset-bottom))) }
 }
+
+/* UI Studio edits are previews until explicitly published. */
+.studio-fields { border: 0; padding: 0; margin: 0; min-width: 0 }
+.studio-label { font-size: .73rem; font-weight: 650; color: var(--muted); margin-block: 4px }
+.studio-tools { display: flex; flex-wrap: wrap; column-gap: 16px }
+.studio-publish .studio-footer {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; align-items: stretch;
+}
+.studio-footer label { grid-column: 1 / -1; color: var(--muted); font-size: .78rem }
+.studio-footer input {
+  border-radius: 8px; min-width: 0; min-height: 44px; padding: 8px; font: inherit;
+  color: var(--ink); background: var(--tile); border: 1px solid var(--rule);
+}
+.studio-publish .studio-footer .primary { border-radius: 999px; font-size: .8rem; }
+.studio-notice { color: var(--ink); }

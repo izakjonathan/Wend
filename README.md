@@ -20,3 +20,11 @@ npm run build
 Open `/unlimited/8x8`. The root redirects there. For Vercel, import the repository with the Next.js preset and Node.js 24; no additional configuration.
 
 Open **Settings → UI Studio** to adjust the site, grid, clue and found-word colors. The palette applies live and is saved in this browser without changing puzzle progress or other players’ settings.
+
+### Site-wide colors
+
+In Settings → UI Studio, edits are a preview until **Publish site colors**. Closing without publishing restores the live palette. If a browser has colors from the old UI Studio, **Import this device’s old colors** copies them into a draft without publishing. This does not read or change puzzle progress.
+
+Production needs a dedicated private Vercel Blob store linked to this project (`BLOB_READ_WRITE_TOKEN`) and `WORDWEAVE_PUBLISH_HASH`, the lowercase SHA-256 digest of a strong randomly generated publishing code. Store the code in a password manager and keep both configuration values out of the repo. Only deploy the publishing hash to the intended environment. A project with no configured store stays on defaults and does not accept publishes.
+
+The published palette is stored as one validated JSON document, rendered on the server for new visitors, and refreshed on already-open visible pages once a minute and when a tab becomes visible. Concurrent publishes from stale drafts are rejected. For local testing, use `WORDWEAVE_LOCAL_THEME_FILE` with an absolute throwaway path and a development-only publishing hash; that file override is disabled on Vercel.
