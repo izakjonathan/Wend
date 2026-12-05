@@ -235,6 +235,7 @@ export default function Game({initialPuzzle}){
       <div className="desk">
         <section className="play" aria-label="Puzzle board">
           <div className="game-meta"><div><span className="badge">8 × 8</span> <span className="mode">Puzzle {game.seed.toString(36).toUpperCase()}</span></div><Clock start={game.start} finish={game.finish}/></div>
+          <div className="board-slot">
           <div ref={board} className="board" aria-label="Letter board" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e,true)} onPointerCancel={e=>pointerEnd(e,false)} onLostPointerCapture={e=>pointerEnd(e,false)}>
             {puzzle.cells.map((letter,i)=>letter
               ? <button className={'cell '+(ownership.has(i)?'locked':'')+(trace.includes(i)?bad?' invalid':' tracing':'')} key={i} data-cell={i} tabIndex={activeCell===i?0:-1} onFocus={()=>setCursor(i)}
@@ -245,6 +246,7 @@ export default function Game({initialPuzzle}){
               {found.map(i=><polyline key={i} points={puzzle.entries[i].trace.map(n=>point(n).join(',')).join(' ')} stroke={wordColor(i)} />)}
               {trace.length>0&&(trace.length===1?<circle cx={point(trace[0])[0]} cy={point(trace[0])[1]} r=".39" fill={bad?'var(--invalid)':'var(--trace)'}/>:<polyline points={trace.map(n=>point(n).join(',')).join(' ')} stroke={bad?'var(--invalid)':'var(--trace)'}/>)}
             </svg>
+          </div>
           </div>
           <div className="controls">
             <button onClick={giveHint} disabled={!ready||done}><Icon name="bulb"/> Hint{game.hints>0&&' '+game.hints}</button>
@@ -260,9 +262,13 @@ export default function Game({initialPuzzle}){
               <span className="slots" aria-hidden="true">{Array.from(word,(c,j)=><span key={j}>{found.includes(i)?c:''}</span>)}</span>
             </li>)}
           </ol>
-          {done&&<div className="result"><strong>{staleBest===game.seed?'New best time!':'Puzzle solved!'}</strong><span>{time} · {game.hints} {game.hints===1?'hint':'hints'}</span><button className="quiet" onClick={share}>Share result ↗</button></div>}
-          <button className="primary" onClick={()=>ask(true)} disabled={!ready}><Icon name="new"/> New puzzle</button>
-          {!done&&<button className="quiet share" onClick={share}>Share this puzzle ↗</button>}
+          {done&&<div className="result"><strong>{staleBest===game.seed?'New best time!':'Puzzle solved!'}</strong><span>{time} · {game.hints} {game.hints===1?'hint':'hints'}</span></div>}
+          <div className="game-actions">
+            <button className="primary" onClick={()=>ask(true)} disabled={!ready}><Icon name="new"/> New puzzle</button>
+            <button className="quiet share" onClick={share} aria-label={done?'Share result':'Share this puzzle'}>
+              <span className="share-wide">{done?'Share result':'Share this puzzle'}</span><span className="share-short">Share</span> ↗
+            </button>
+          </div>
           {best!==null&&!done&&<p className="best">Best without hints: {elapsed(best)}</p>}
         </aside>
       </div>
