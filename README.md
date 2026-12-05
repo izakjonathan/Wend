@@ -29,8 +29,8 @@ Production needs a dedicated private Vercel Blob store linked to this project (`
 
 The published palette is stored as one validated JSON document, rendered on the server for new visitors, and refreshed when a browser returns to the page, without background polling. Concurrent publishes from stale drafts are rejected. For local testing, use `WORDWEAVE_LOCAL_THEME_FILE` with an absolute throwaway path and a development-only publishing hash; that file override is disabled on Vercel.
 
-New puzzles use familiar words. The shortest is always three letters and each
-answer has a different length. All open tiles still belong to one answer.
+New puzzles use familiar words. Three-letter words appear on some boards,
+and each answer on a board has a different length. All open tiles still belong to one answer.
 Shared links carry a board version; unversioned links always use the original
 generator. Progress stays in this browser and is saved separately per version
 and puzzle, so opening someone else's board does not replace the board in play.

@@ -125,3 +125,29 @@ test('version 2 challenge links keep their exact boards',async()=>{
     assert.equal(createHash('sha256').update(JSON.stringify(generate(seed,2))).digest('hex'),expected);
   }
 });
+
+test('latest boards vary the shortest answer without ever repeating a length',async()=>{
+  const {CURRENT_VERSION}=await import('../lib/puzzle.mjs');
+  const starts=new Map();
+  for(let i=0;i<1000;i++){
+    const {cells,entries}=generate(Math.imul(i,0x9e3779b9)>>>0,CURRENT_VERSION);
+    const lengths=entries.map(e=>e.word.length);
+    assert.deepEqual(lengths,[...new Set(lengths)].sort((a,b)=>a-b));
+    assert.ok(lengths[0]>=3 && lengths.at(-1)<=11);
+    assert.ok(lengths.length>=6&&lengths.length<=7);
+    assert.equal(lengths.reduce((sum,n)=>sum+n,0),cells.filter(Boolean).length);
+    assert.equal(solutionCount(cells,lengths,CURRENT_VERSION),1);
+    starts.set(lengths[0],(starts.get(lengths[0])??0)+1);
+  }
+  assert.deepEqual([...starts.keys()].sort(),[3,4,5]);
+  assert.ok(starts.get(3)>=350&&starts.get(3)<=650);
+});
+
+test('version 3 challenge links keep their exact boards',async()=>{
+  const {createHash}=await import('node:crypto');
+  for(const [seed,digest] of [
+    [0,'62f9dc8b10ef813534086d5dbce88abbbfb67fb3f717101c5f767f6b4f85d797'],
+    [20261209,'15217bf605dc1a0e6c88e97a0aa795872091d8fdcbfa05c2fffee8918f188785'],
+    [4294967295,'6d8109c23ea9d8af1af2db99dd08fea1995902a95e2506ef8b74817869e88c35'],
+  ])assert.equal(createHash('sha256').update(JSON.stringify(generate(seed,3))).digest('hex'),digest);
+});
