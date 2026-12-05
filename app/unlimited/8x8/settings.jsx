@@ -73,12 +73,17 @@ export default function Settings({initialTheme}){
     } catch {return null;}
   }
   useEffect(()=>{
-    const sync=()=>{if(!document.hidden)void checkLive();};
-    const timer=setInterval(sync,60000);
+    let timer;
+    const sync=()=>{
+      clearTimeout(timer);
+      if(!document.hidden)timer=setTimeout(()=>void checkLive(),120);
+    };
+    window.addEventListener('focus',sync);
     window.addEventListener('pageshow',sync);
     document.addEventListener('visibilitychange',sync);
     return ()=>{
-      clearInterval(timer);
+      clearTimeout(timer);
+      window.removeEventListener('focus',sync);
       window.removeEventListener('pageshow',sync);
       document.removeEventListener('visibilitychange',sync);
     };
