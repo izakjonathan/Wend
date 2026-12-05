@@ -10,6 +10,9 @@ const paths = {
   bulb:'M9 18h6m-5 3h4M8 15a6 6 0 1 1 8 0l-1 1H9z',
   undo:'M9 7 4 12l5 5M4 12h11a4 4 0 0 0 0-8',
   reset:'M4 5v5h5M4 10a8 8 0 1 1 0 5',
+  check:'m5 12 4 4L19 6',
+  close:'m6 6 12 12M18 6 6 18',
+  trophy:'M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8m-7 0v-3h6v3',
 };
 function Icon({name}) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
@@ -19,6 +22,21 @@ function elapsed(ms) {
   return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
 }
 function point(n){return [n%8+.5,Math.floor(n/8)+.5];}
+
+function line(points){return points.map(n=>point(n).join(',')).join(' ');}
+function FoundPath({entry,index}){
+  const points=line(entry.trace);
+  return <g className="found-path" style={{'--word':wordColor(index)}}>
+    <polyline className="found-edge" points={points}/>
+    <polyline className="found-fill" points={points}/>
+    {entry.trace.slice(1).map((tile,j)=>{
+      const [x,y]=point(entry.trace[j]),[nx,ny]=point(tile);
+      const angle=Math.atan2(ny-y,nx-x)*180/Math.PI;
+      return <path className="found-arrow" key={tile} d="M-.06-.09L.03 0L-.06.09"
+        transform={`translate(${(x+nx)/2} ${(y+ny)/2}) rotate(${angle})`}/>;
+    })}
+  </g>;
+}
 
 function Clock({start,finish}) {
   const [now,setNow]=useState(0);
@@ -38,8 +56,9 @@ export default function Game({initialPuzzle}){
   const [game,setGame]=useState(()=>initial(initialPuzzle.seed));
   const [trace,setTrace]=useState([]);
   const [cursor,setCursor]=useState(null);
-  const [bad,setBad]=useState(false);
+  const [invalid,setInvalid]=useState([]);
   const [message,setMessage]=useState('');
+  const [shareFeedback,setShareFeedback]=useState('');
   const [ready,setReady]=useState(false);
   const [best,setBest]=useState(null);
   const [staleBest,setStaleBest]=useState(null);
@@ -50,6 +69,10 @@ export default function Game({initialPuzzle}){
   const board=useRef(null);
   const confirmDialog=useRef(null);
   const pending=useRef(null);
+  const winDialog=useRef(null);
+  const recap=useRef(null);
+  const invalidTimer=useRef(null);
+  const showWin=useRef(false);
   const done=found.length===puzzle.entries.length;
   const time=elapsed(game.finish&&game.start ? game.finish-game.start : 0);
 
@@ -84,17 +107,36 @@ export default function Game({initialPuzzle}){
     if(ready) try {localStorage.setItem(KEY,JSON.stringify(game));} catch {}
   },[game,ready]);
 
-  function draw(next){traceRef.current=next;setTrace(next);setBad(false);}
+  useEffect(()=>()=>clearTimeout(invalidTimer.current),[]);
+  useEffect(()=>{
+    if(done&&showWin.current) {
+      showWin.current=false;
+      winDialog.current.showModal();
+    }
+  },[done]);
+
+  function draw(next){
+    clearTimeout(invalidTimer.current);
+    traceRef.current=next;setTrace(next);setInvalid([]);
+  }
+  function flashInvalid(path){
+    draw([]);
+    setInvalid(path);
+    setMessage('Not a hidden word on this path.');
+    invalidTimer.current=setTimeout(()=>{setInvalid([]);setMessage('');},450);
+  }
   function commit(next,check=false,addedHint=false){
     const i=matching(puzzle,next,found);
     if(i<0){
-      if(check && next.length>1){setBad(true);setMessage('Not a hidden word on this path.');}
+      if(check && next.length>1)flashInvalid(next);
+      else if(check)draw([]);
       return false;
     }
     const at=Date.now();
     const won=found.length+1===puzzle.entries.length;
     const start=game.start||at;
     const hints=game.hints+Number(addedHint);
+    if(won)showWin.current=true;
     setGame({...game,found:[...found,i],start,finish:won?at:null,hints});
     if(won && !hints && (best===null||at-start<best)) {
       setStaleBest(game.seed);setBest(at-start);
@@ -103,7 +145,7 @@ export default function Game({initialPuzzle}){
     draw([]);setMessage(won?'Puzzle solved!':puzzle.entries[i].word+' locked in.');
     return true;
   }
-  function tap(i,before=bad?[]:traceRef.current){
+  function tap(i,before=traceRef.current){
     if(before.at(-1)===i && before.length>1){draw(before);commit(before,true);return;}
     let next=addTile(puzzle,before,i,found);
     if(next===before && before.length) next=addTile(puzzle,[],i,found);
@@ -127,7 +169,7 @@ export default function Game({initialPuzzle}){
     e.preventDefault();
     board.current.setPointerCapture(e.pointerId);
     setCursor(i);
-    const before=bad?[]:traceRef.current;
+    const before=traceRef.current;
     const next=addTile(puzzle,before,i,found);
     const preview=before.at(-1)===i ? before : next===before ? [i] : next;
     gesture.current={id:e.pointerId,from:i,before,moved:false,rect,
@@ -191,7 +233,7 @@ export default function Game({initialPuzzle}){
   }
   function giveHint(){
     if(done)return;
-    const next=hint(puzzle,bad?[]:traceRef.current,found);
+    const next=hint(puzzle,traceRef.current,found);
     draw(next);
     if(!commit(next,false,true)){
       setGame({...game,hints:game.hints+1});
@@ -201,6 +243,7 @@ export default function Game({initialPuzzle}){
   function undo(){
     if(traceRef.current.length){draw([]);setMessage('Trace cleared.');return;}
     if(!found.length)return;
+    draw([]);
     setGame({...game,found:found.slice(0,-1),finish:null});
     setMessage('Last word removed.');
   }
@@ -208,7 +251,7 @@ export default function Game({initialPuzzle}){
     let seed=game.seed;
     if(newBoard) do {seed=crypto.getRandomValues(new Uint32Array(1))[0];} while(seed===game.seed);
     if(newBoard) history.replaceState(null,'','?p='+seed);
-    setGame(initial(seed));draw([]);setCursor(null);setStaleBest(null);
+    setGame(initial(seed));draw([]);setCursor(null);setStaleBest(null);setShareFeedback('');
     setMessage(newBoard?'New puzzle loaded.':'Puzzle reset.');
   }
   function ask(newBoard){
@@ -217,20 +260,23 @@ export default function Game({initialPuzzle}){
     } else reset(newBoard);
   }
   async function share(){
+    const report=winDialog.current.open ? setShareFeedback : setMessage;
     const url=new URL(location.href);
     url.searchParams.set('p',game.seed);
     const text=done?'I solved Wordweave 8×8 in '+time+' ('+game.hints+' '+(game.hints===1?'hint':'hints')+').':'Try my Wordweave 8×8 puzzle.';
     try {
       if(navigator.share){await navigator.share({text,url:url.href});return;}
-      if(navigator.clipboard){await navigator.clipboard.writeText(text+' '+url.href);setMessage('Puzzle link copied.');return;}
+      if(navigator.clipboard){await navigator.clipboard.writeText(text+' '+url.href);report('Puzzle link copied.');return;}
     } catch(e) {if(e.name==='AbortError')return;}
-    setMessage('You can share this puzzle from the address bar.');
+    report('You can share this puzzle from the address bar.');
     history.replaceState(null,'',url.href);
   }
 
   const ownership=new Map();
   found.forEach(i=>puzzle.entries[i].trace.forEach(n=>ownership.set(n,i)));
   const activeCell=cursor??puzzle.cells.findIndex(Boolean);
+  const path=invalid.length?invalid:trace;
+  const pathColor=invalid.length?'var(--invalid)':'var(--trace)';
   return <>
       <div className="desk">
         <section className="play" aria-label="Puzzle board">
@@ -238,13 +284,13 @@ export default function Game({initialPuzzle}){
           <div className="board-slot">
           <div ref={board} className="board" aria-label="Letter board" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e,true)} onPointerCancel={e=>pointerEnd(e,false)} onLostPointerCapture={e=>pointerEnd(e,false)}>
             {puzzle.cells.map((letter,i)=>letter
-              ? <button className={'cell '+(ownership.has(i)?'locked':'')+(trace.includes(i)?bad?' invalid':' tracing':'')} key={i} data-cell={i} tabIndex={activeCell===i?0:-1} onFocus={()=>setCursor(i)}
+              ? <button className={'cell '+(ownership.has(i)?'locked':'')+(invalid.includes(i)?' invalid':trace.includes(i)?' tracing':'')} key={i} data-cell={i} tabIndex={activeCell===i?0:-1} onFocus={()=>setCursor(i)}
                   aria-label={letter+', row '+(Math.floor(i/8)+1)+', column '+(i%8+1)+(ownership.has(i)?', found':'')} aria-pressed={trace.includes(i)||ownership.has(i)}
                   onKeyDown={e=>keys(e,i)} onClick={e=>{if(e.detail===0&&!done)tap(i);}}><span>{letter}</span></button>
               : <span className="wall" key={i} aria-hidden="true"/>)}
             <svg className="ribbons" viewBox="0 0 8 8" aria-hidden="true">
-              {found.map(i=><polyline key={i} points={puzzle.entries[i].trace.map(n=>point(n).join(',')).join(' ')} stroke={wordColor(i)} />)}
-              {trace.length>0&&(trace.length===1?<circle cx={point(trace[0])[0]} cy={point(trace[0])[1]} r=".39" fill={bad?'var(--invalid)':'var(--trace)'}/>:<polyline points={trace.map(n=>point(n).join(',')).join(' ')} stroke={bad?'var(--invalid)':'var(--trace)'}/>)}
+              {found.map(i=><FoundPath key={i} entry={puzzle.entries[i]} index={i}/>)}
+              {path.length>0&&(path.length===1?<circle cx={point(path[0])[0]} cy={point(path[0])[1]} r=".39" fill={pathColor}/>:<polyline points={line(path)} stroke={pathColor}/>)}
             </svg>
           </div>
           </div>
@@ -264,11 +310,14 @@ export default function Game({initialPuzzle}){
           }}>
           <ol className="words">
             {puzzle.entries.map(({word},i)=><li className={found.includes(i)?'revealed':''} key={i} aria-label={found.includes(i)?word:word.length+' letters'} style={{'--chip':wordColor(i)}}>
-              <span className="slots" aria-hidden="true">{Array.from(word,(c,j)=><span key={j}>{found.includes(i)?c:''}</span>)}</span>
+              <span className="slots" aria-hidden="true">
+                {Array.from(word,(c,j)=><span className="slot" key={j}>{found.includes(i)?c:null}</span>)}
+                {found.includes(i)&&<span className="word-check"><Icon name="check"/></span>}
+              </span>
             </li>)}
           </ol>
           </div>
-          {done&&<div className="result"><strong>{staleBest===game.seed?'New best time!':'Puzzle solved!'}</strong><span>{time} · {game.hints} {game.hints===1?'hint':'hints'}</span></div>}
+          {done&&<button ref={recap} className="quiet recap" onClick={()=>winDialog.current.showModal()}><Icon name="trophy"/> View recap</button>}
           {best!==null&&!done&&<p className="best">Best without hints: {elapsed(best)}</p>}
           <div className="game-actions">
             <button className="primary" onClick={()=>ask(true)} disabled={!ready}><Icon name="new"/> New puzzle</button>
@@ -278,6 +327,23 @@ export default function Game({initialPuzzle}){
           </div>
         </aside>
       </div>
+    <dialog ref={winDialog} className="win-dialog" aria-labelledby="win-title"
+      onClose={()=>recap.current?.focus({preventScroll:true})}>
+      <button className="win-close settings-trigger" type="button" aria-label="Close recap"
+        onClick={()=>winDialog.current.close()} autoFocus><Icon name="close"/></button>
+      <span className="win-mark"><Icon name="trophy"/></span>
+      <h2 id="win-title">Puzzle solved!</h2>
+      <p>{found.length} of {puzzle.entries.length} words found{staleBest===game.seed?' · New best time!':''}</p>
+      <dl className="win-stats">
+        <div><dt>Time</dt><dd>{time}</dd></div>
+        <div><dt>Hints</dt><dd>{game.hints}</dd></div>
+      </dl>
+      <div className="win-actions">
+        <button className="primary" onClick={()=>{winDialog.current.close();ask(true);}}><Icon name="new"/> New puzzle</button>
+        <button className="quiet" onClick={share}>Share result ↗</button>
+      </div>
+      {shareFeedback&&<p className="share-feedback" role="status">{shareFeedback}</p>}
+    </dialog>
     <dialog ref={confirmDialog}>
       <h2>Clear this progress?</h2>
       <p>Your current words, time and hints won’t carry over.</p>
