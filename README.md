@@ -28,3 +28,8 @@ In Settings → UI Studio, edits are a preview until **Publish site colors**. Cl
 Production needs a dedicated private Vercel Blob store linked to this project (`BLOB_READ_WRITE_TOKEN`) and `WORDWEAVE_PUBLISH_HASH`, the lowercase SHA-256 digest of a strong randomly generated publishing code. Store the code in a password manager and keep both configuration values out of the repo. Only deploy the publishing hash to the intended environment. A project with no configured store stays on defaults and does not accept publishes.
 
 The published palette is stored as one validated JSON document, rendered on the server for new visitors, and refreshed when a browser returns to the page, without background polling. Concurrent publishes from stale drafts are rejected. For local testing, use `WORDWEAVE_LOCAL_THEME_FILE` with an absolute throwaway path and a development-only publishing hash; that file override is disabled on Vercel.
+
+New puzzles use a curated everyday vocabulary and more 4–6 letter answers.
+Shared links carry a board version; unversioned links always use the original
+generator. Progress stays in this browser and is saved separately per version
+and puzzle, so opening someone else's board does not replace the board in play.

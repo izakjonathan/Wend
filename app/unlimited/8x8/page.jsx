@@ -5,9 +5,9 @@ import {connection} from 'next/server';
 import {cache} from 'react';
 import {readPublishedTheme} from '../../../lib/published-theme';
 import {themeProperties} from '../../../lib/theme.mjs';
-import {generate} from '../../../lib/puzzle.mjs';
+import {CURRENT_VERSION,generate} from '../../../lib/puzzle.mjs';
 
-const initialPuzzle = generate(20261205);
+const initialPuzzle = generate(20261206,CURRENT_VERSION);
 
 const palette=cache(async()=>{
   await connection();

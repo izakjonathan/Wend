@@ -1,9 +1,10 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {addTile,generate,hint,matching} from '../../../lib/puzzle.mjs';
+import {addTile,CURRENT_VERSION,generate,hint,matching} from '../../../lib/puzzle.mjs';
 
-const KEY = 'wordweave-v1';
-const initial = seed => ({seed,found:[],hints:0,start:null,finish:null});
+import {blank,boardURL,challenge,LEGACY_SAVE,restoreGame,storeGame} from '../../../lib/puzzle-saves.mjs';
+
+const KEY = LEGACY_SAVE;
 const wordColor = i => 'var(--word-'+(i+1)+')';
 const paths = {
   new:'M20 6v5h-5M4 18v-5h5M5 10a7 7 0 0 1 11-5l4 4M19 14a7 7 0 0 1-11 5l-4-4',
@@ -53,7 +54,7 @@ function Clock({start,finish}) {
 }
 
 export default function Game({initialPuzzle}){
-  const [game,setGame]=useState(()=>initial(initialPuzzle.seed));
+  const [game,setGame]=useState(()=>blank(initialPuzzle));
   const [trace,setTrace]=useState([]);
   const [cursor,setCursor]=useState(null);
   const [invalid,setInvalid]=useState([]);
@@ -62,7 +63,7 @@ export default function Game({initialPuzzle}){
   const [ready,setReady]=useState(false);
   const [best,setBest]=useState(null);
   const [staleBest,setStaleBest]=useState(null);
-  const puzzle=useMemo(()=>game.seed===initialPuzzle.seed?initialPuzzle:generate(game.seed),[game.seed,initialPuzzle]);
+  const puzzle=useMemo(()=>game.seed===initialPuzzle.seed&&game.version===initialPuzzle.version?initialPuzzle:generate(game.seed,game.version),[game.seed,game.version,initialPuzzle]);
   const found=game.found;
   const traceRef=useRef([]);
   const gesture=useRef(null);
@@ -73,24 +74,18 @@ export default function Game({initialPuzzle}){
   const recap=useRef(null);
   const invalidTimer=useRef(null);
   const showWin=useRef(false);
+  const resume=useRef(true);
   const done=found.length===puzzle.entries.length;
   const time=elapsed(game.finish&&game.start ? game.finish-game.start : 0);
 
   useEffect(()=>{
+    const linked=challenge(location.search);
+    resume.current=!linked;
     try {
-      const qi=new URLSearchParams(location.search).get('p');
-      const q=qi!==null && /^\d{1,10}$/.test(qi) && Number(qi)<=4294967295 ? Number(qi):null;
-      const saved=JSON.parse(localStorage.getItem(KEY)||'null');
-      if(saved && Number.isInteger(saved.seed) && saved.seed>=0 && saved.seed<=4294967295 && (q===null||q===saved.seed)){
-        const n=generate(saved.seed).entries.length;
-        const placed=Array.isArray(saved.found)?[...new Set(saved.found.filter(i=>Number.isInteger(i)&&i>=0&&i<n))]:[];
-        const t=x=>Number.isFinite(x)&&x>0&&x<=Date.now()?x:null;
-        const start=t(saved.start), finish=t(saved.finish);
-        setGame({seed:saved.seed,found:placed,hints:Math.max(0,Math.floor(Number(saved.hints)||0)),start,finish:placed.length===n&&finish>=start?finish:null});
-      } else if(q!==null) setGame(initial(q));
+      setGame(restoreGame(localStorage,linked,initialPuzzle));
       const b=JSON.parse(localStorage.getItem(KEY+'-best')||'null');
       if(typeof b==='number' && b>=0) setBest(b);
-    } catch {}
+    } catch {if(linked)setGame(blank(linked));}
     setReady(true);
   },[]);
   useEffect(()=>{
@@ -104,7 +99,7 @@ export default function Game({initialPuzzle}){
     return ()=>grid.removeEventListener('touchmove',stopBoardScroll);
   },[]);
   useEffect(()=>{
-    if(ready) try {localStorage.setItem(KEY,JSON.stringify(game));} catch {}
+    if(ready) try {storeGame(localStorage,game,resume.current);} catch {}
   },[game,ready]);
 
   useEffect(()=>()=>clearTimeout(invalidTimer.current),[]);
@@ -248,10 +243,14 @@ export default function Game({initialPuzzle}){
     setMessage('Last word removed.');
   }
   function reset(newBoard){
-    let seed=game.seed;
-    if(newBoard) do {seed=crypto.getRandomValues(new Uint32Array(1))[0];} while(seed===game.seed);
-    if(newBoard) history.replaceState(null,'','?p='+seed);
-    setGame(initial(seed));draw([]);setCursor(null);setStaleBest(null);setShareFeedback('');
+    let {seed,version}=game;
+    if(newBoard){
+      do {seed=crypto.getRandomValues(new Uint32Array(1))[0];} while(seed===game.seed);
+      version=CURRENT_VERSION;
+      resume.current=true;
+      history.replaceState(null,'',boardURL(location.href,{seed,version}));
+    }
+    setGame(blank({seed,version}));draw([]);setCursor(null);setStaleBest(null);setShareFeedback('');
     setMessage(newBoard?'New puzzle loaded.':'Puzzle reset.');
   }
   function ask(newBoard){
@@ -261,8 +260,7 @@ export default function Game({initialPuzzle}){
   }
   async function share(){
     const report=winDialog.current.open ? setShareFeedback : setMessage;
-    const url=new URL(location.href);
-    url.searchParams.set('p',game.seed);
+    const url=boardURL(location.href,game);
     const text=done?'I solved Wordweave 8×8 in '+time+' ('+game.hints+' '+(game.hints===1?'hint':'hints')+').':'Try my Wordweave 8×8 puzzle.';
     try {
       if(navigator.share){await navigator.share({text,url:url.href});return;}

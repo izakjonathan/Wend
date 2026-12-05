@@ -49,3 +49,44 @@ test('hints reveal the shortest, extend, correct, and skip found words',()=>{
   assert.deepEqual(hint(p,[a[0],p.entries[1].trace[0]]),[a[0]]);
   assert.deepEqual(hint(p,[],[0]),[p.entries[1].trace[0]]);
 });
+
+test('legacy links keep their exact letters, word order and paths',async()=>{
+  const {createHash}=await import('node:crypto');
+  const fixtures=[
+    [0,'68f378626eb85264751b1c6ebdbe710f1430eb605293063a3682c3bdc4cc3d4a'],
+    [20261205,'bc3d728afee3b26fe496d15e0c5b53fcb3e3ccc5fd597160f86faaaff9af6245'],
+    [4294967295,'f8d1f3b12539eeff32e554cb298edca85ec63369e77d8011962f2691eed61c09'],
+  ];
+  for(const [seed,digest] of fixtures){
+    const {cells,entries}=generate(seed,1);
+    assert.equal(createHash('sha256').update(JSON.stringify({cells,entries})).digest('hex'),digest);
+  }
+});
+test('new boards feature familiar words without trading away coverage or uniqueness',async()=>{
+  const {EVERYDAY_WORDS}=await import('../lib/everyday-words.mjs');
+  const allowed=new Set(EVERYDAY_WORDS), boards=new Set();
+  let short=0,total=0;
+  for(let i=0;i<500;i++){
+    const seed=Math.imul(i,0x9e3779b9)>>>0;
+    const {cells,entries}=generate(seed,2);
+    boards.add(cells.join('.'));
+    assert.equal(entries.length,7);
+    const lengths=entries.map(e=>e.word.length);
+    assert.ok(lengths.filter(len=>len<=5).length>=1);
+    const used=entries.flatMap(e=>e.trace);
+    assert.equal(new Set(used).size,cells.filter(Boolean).length);
+    assert.equal(used.length,new Set(used).size);
+    assert.ok(used.length>=47&&used.length<=57);
+    assert.equal(solutionCount(cells,lengths,2),1);
+    for(const entry of entries){
+      assert.ok(allowed.has(entry.word));
+      assert.equal(entry.trace.map(n=>cells[n]).join(''),entry.word);
+      assert.ok(entry.trace.slice(1).every((n,j)=>NEIGHBORS[entry.trace[j]].includes(n)));
+    }
+    short+=lengths.filter(len=>len<=6).length;
+    total+=lengths.length;
+  }
+  assert.equal(boards.size,500);
+  assert.ok(short/total>=.29&&short/total<=.36);
+  assert.deepEqual(generate(4294967295,2),generate(4294967295,2));
+});
