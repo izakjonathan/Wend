@@ -126,8 +126,8 @@ test('version 2 challenge links keep their exact boards',async()=>{
   }
 });
 
-test('latest boards vary the shortest answer without ever repeating a length',async()=>{
-  const {CURRENT_VERSION}=await import('../lib/puzzle.mjs');
+test('version 4 varies the shortest answer without ever repeating a length',()=>{
+  const CURRENT_VERSION=4;
   const starts=new Map();
   for(let i=0;i<1000;i++){
     const {cells,entries}=generate(Math.imul(i,0x9e3779b9)>>>0,CURRENT_VERSION);
@@ -150,4 +150,42 @@ test('version 3 challenge links keep their exact boards',async()=>{
     [20261209,'15217bf605dc1a0e6c88e97a0aa795872091d8fdcbfa05c2fffee8918f188785'],
     [4294967295,'6d8109c23ea9d8af1af2db99dd08fea1995902a95e2506ef8b74817869e88c35'],
   ])assert.equal(createHash('sha256').update(JSON.stringify(generate(seed,3))).digest('hex'),digest);
+});
+
+test('editorial boards keep distinct lengths, a recognizable opening and fewer dead ends',async()=>{
+  const {CURRENT_VERSION,assessPuzzle}=await import('../lib/puzzle.mjs');
+  const {STARTER_WORDS,answerEligible,relatedAnswers}=await import('../lib/word-selection.mjs');
+  const {FAMILIAR_WORDS}=await import('../lib/familiar-words.mjs');
+  const dictionary=new Set(FAMILIAR_WORDS);
+  const minima=new Set();let recent=0,previous=0;
+  for(let i=0;i<320;i++){
+    const seed=Math.imul(i,0x9e3779b9)>>>0;
+    const puzzle=generate(seed,CURRENT_VERSION);
+    const lengths=puzzle.entries.map(e=>e.word.length);
+    assert.deepEqual(lengths,[...new Set(lengths)].sort((a,b)=>a-b));
+    assert.equal(lengths.reduce((sum,n)=>sum+n,0),puzzle.cells.filter(Boolean).length);
+    minima.add(lengths[0]);
+    assert.ok(STARTER_WORDS.has(puzzle.entries[0].word));
+    for(const [j,{word,trace}] of puzzle.entries.entries()){
+      assert.ok(answerEligible(word,dictionary));
+      assert.ok(puzzle.entries.slice(0,j).every(other=>!relatedAnswers(word,other.word)));
+      assert.equal(trace.map(n=>puzzle.cells[n]).join(''),word);
+    }
+    const q=assessPuzzle(puzzle);
+    assert.ok(q.starter);
+    assert.equal(q.solutions,1);
+    recent+=q.decoys;
+    previous+=assessPuzzle(generate(seed,4)).decoys;
+  }
+  assert.ok(recent < previous*.68);
+  assert.deepEqual([...minima].sort(),[3,4,5]);
+});
+
+test('version 4 challenge links keep their exact boards',async()=>{
+  const {createHash}=await import('node:crypto');
+  for(const [seed,digest] of [
+    [0,'c87d08d04106548b2b054e43e90a25b7c2c775e34eb04b293f7c9a8499b5b342'],
+    [20261212,'9a32cff3316641641219b22c54e132a39c9d1e3c80594665fa3c2b2993aaea5e'],
+    [4294967295,'d116975ed961a3ff1d387bc4f855479800e059fee8e2d0e11280d6871aaccc9d'],
+  ])assert.equal(createHash('sha256').update(JSON.stringify(generate(seed,4))).digest('hex'),digest);
 });
