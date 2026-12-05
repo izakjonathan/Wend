@@ -1,1 +1,20 @@
-# Wend
+# Wordweave 8×8
+
+An independent Next.js recreation of the 8×8 unlimited mode described in the [Wend rules](https://www.playwendgame.com/how-to-play). Original code, interface and puzzles. Not affiliated with Wend, PlayWendGame or LinkedIn.
+
+Trace horizontally or vertically adjacent letters to find every hidden word. Dark tiles are blocked; every letter belongs to exactly one path. Use touch, mouse or keyboard. Each new game comes from a 32-bit seed. The generator partitions a randomized grid walk, fills it from a curated English word bank, and verifies that the board has only one exact cover with the shown word lengths **within that bank**. Share a seeded link to challenge someone to the same grid.
+
+No backend, environment variables, or third-party game services. This device's active puzzle, placed words, hints and best no-hint time are stored locally. The clock starts on the first solved word. Daily puzzles, accounts and an online leaderboard are outside the 8×8 unlimited scope.
+
+## Development
+
+Requires Node.js 24.
+
+```sh
+npm ci
+npm test
+npm run dev
+npm run build
+```
+
+Open `/unlimited/8x8`. The root redirects there. For Vercel, import the repository with the Next.js preset and Node.js 24; no additional configuration.
