@@ -2,7 +2,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {addTile,generate,hint,matching} from '../../../lib/puzzle.mjs';
 
-const DEFAULT = 20261205;
 const KEY = 'wordweave-v1';
 const initial = seed => ({seed,found:[],hints:0,start:null,finish:null});
 const palette = [
@@ -10,12 +9,10 @@ const palette = [
   ['#ac4837','#ffdcd4'],['#6651a0','#e8dfff'],['#34717e','#ceeff3']
 ];
 const paths = {
-  weave:'M4 20V4h8v8h8V4M4 12h8v8h8',
   new:'M20 6v5h-5M4 18v-5h5M5 10a7 7 0 0 1 11-5l4 4M19 14a7 7 0 0 1-11 5l-4-4',
   bulb:'M9 18h6m-5 3h4M8 15a6 6 0 1 1 8 0l-1 1H9z',
   undo:'M9 7 4 12l5 5M4 12h11a4 4 0 0 0 0-8',
   reset:'M4 5v5h5M4 10a8 8 0 1 1 0 5',
-  help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 4h.01',
 };
 function Icon({name}) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
@@ -26,26 +23,38 @@ function elapsed(ms) {
 }
 function point(n){return [n%8+.5,Math.floor(n/8)+.5];}
 
-export default function Game(){
-  const [game,setGame]=useState(()=>initial(DEFAULT));
+function Clock({start,finish}) {
+  const [now,setNow]=useState(0);
+  useEffect(()=>{
+    if(!start||finish)return;
+    const sync=()=>setNow(Date.now());
+    sync();
+    const t=setInterval(sync,500);
+    window.addEventListener('focus',sync);
+    return ()=>{clearInterval(t);window.removeEventListener('focus',sync);};
+  },[start,finish]);
+  const time=elapsed(start?(finish||now)-start:0);
+  return <span className="clock" aria-label={'Time '+time}>{time}</span>;
+}
+
+export default function Game({initialPuzzle}){
+  const [game,setGame]=useState(()=>initial(initialPuzzle.seed));
   const [trace,setTrace]=useState([]);
   const [cursor,setCursor]=useState(null);
   const [bad,setBad]=useState(false);
   const [message,setMessage]=useState('');
-  const [now,setNow]=useState(0);
   const [ready,setReady]=useState(false);
   const [best,setBest]=useState(null);
   const [staleBest,setStaleBest]=useState(null);
-  const puzzle=useMemo(()=>generate(game.seed),[game.seed]);
+  const puzzle=useMemo(()=>game.seed===initialPuzzle.seed?initialPuzzle:generate(game.seed),[game.seed,initialPuzzle]);
   const found=game.found;
   const traceRef=useRef([]);
   const gesture=useRef(null);
   const board=useRef(null);
-  const helpDialog=useRef(null);
   const confirmDialog=useRef(null);
   const pending=useRef(null);
   const done=found.length===puzzle.entries.length;
-  const time=elapsed(game.start ? (game.finish||now)-game.start : 0);
+  const time=elapsed(game.finish&&game.start ? game.finish-game.start : 0);
 
   useEffect(()=>{
     try {
@@ -62,16 +71,11 @@ export default function Game(){
       const b=JSON.parse(localStorage.getItem(KEY+'-best')||'null');
       if(typeof b==='number' && b>=0) setBest(b);
     } catch {}
-    setNow(Date.now()); setReady(true);
+    setReady(true);
   },[]);
   useEffect(()=>{
     if(ready) try {localStorage.setItem(KEY,JSON.stringify(game));} catch {}
   },[game,ready]);
-  useEffect(()=>{
-    if(!game.start||game.finish) return;
-    const t=setInterval(()=>setNow(Date.now()),250);
-    return ()=>clearInterval(t);
-  },[game.start,game.finish]);
 
   function draw(next){traceRef.current=next;setTrace(next);setBad(false);}
   function commit(next,check=false,addedHint=false){
@@ -84,7 +88,6 @@ export default function Game(){
     const won=found.length+1===puzzle.entries.length;
     const start=game.start||at;
     const hints=game.hints+Number(addedHint);
-    setNow(at);
     setGame({...game,found:[...found,i],start,finish:won?at:null,hints});
     if(won && !hints && (best===null||at-start<best)) {
       setStaleBest(game.seed);setBest(at-start);
@@ -93,49 +96,73 @@ export default function Game(){
     draw([]);setMessage(won?'Puzzle solved!':puzzle.entries[i].word+' locked in.');
     return true;
   }
-  function tap(i){
-    const before=bad?[]:traceRef.current;
-    if(before.at(-1)===i && before.length>1){commit(before,true);return;}
+  function tap(i,before=bad?[]:traceRef.current){
+    if(before.at(-1)===i && before.length>1){draw(before);commit(before,true);return;}
     let next=addTile(puzzle,before,i,found);
     if(next===before && before.length) next=addTile(puzzle,[],i,found);
     if(next===before||!next.length) return;
     setMessage('');draw(next);commit(next);
   }
-  function cellAt(e) {
-    const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');
-    return tile&&board.current?.contains(tile) ? Number(tile.dataset.cell):null;
+  function boardRect(){
+    const node=board.current, rect=node.getBoundingClientRect();
+    return {left:rect.left+node.clientLeft,top:rect.top+node.clientTop,
+      width:node.clientWidth,height:node.clientHeight};
+  }
+  function cellAt(x,y,rect) {
+    const col=Math.floor((x-rect.left)*8/rect.width);
+    const row=Math.floor((y-rect.top)*8/rect.height);
+    return row>=0&&row<8&&col>=0&&col<8 ? row*8+col:null;
   }
   function pointerDown(e){
-    if(!e.isPrimary||e.button!==0||done||gesture.current) return;
-    const i=cellAt(e);
+    if(!ready||!e.isPrimary||e.button!==0||done||gesture.current) return;
+    const rect=boardRect(), i=cellAt(e.clientX,e.clientY,rect);
     if(i===null || !addTile(puzzle,[],i,found).length)return;
     e.preventDefault();
     board.current.setPointerCapture(e.pointerId);
     setCursor(i);
-    gesture.current={id:e.pointerId,from:i,before:traceRef.current,moved:false};
+    const before=bad?[]:traceRef.current;
+    const next=addTile(puzzle,before,i,found);
+    const preview=before.at(-1)===i ? before : next===before ? [i] : next;
+    gesture.current={id:e.pointerId,from:i,before,moved:false,rect,
+      x:e.clientX,y:e.clientY,last:i};
+    draw(preview);setMessage('');
+  }
+  function extend(g,x,y) {
+    const dx=x-g.x,dy=y-g.y;
+    const steps=Math.max(1,Math.min(96,Math.ceil(Math.hypot(dx,dy)/(g.rect.width/32))));
+    let next=traceRef.current;
+    for(let i=1;i<=steps;i++){
+      const n=cellAt(g.x+dx*i/steps,g.y+dy*i/steps,g.rect);
+      if(n===g.last)continue;
+      g.last=n;
+      if(n===null)continue;
+      if(n!==g.from)g.moved=true;
+      next=addTile(puzzle,next,n,found);
+    }
+    g.x=x;g.y=y;
+    return next;
   }
   function pointerMove(e) {
     const g=gesture.current;
     if(!g||g.id!==e.pointerId) return;
-    const i=cellAt(e);
-    if(i===null) return;
-    if(!g.moved){
-      if(i===g.from) return;
-      g.moved=true;
-      const start=!bad?g.before:[];
-      const next=start.at(-1)===g.from?start:addTile(puzzle,start,g.from,found);
-      draw(next===start && start.at(-1)!==g.from?[g.from]:next);
-      setMessage('');
+    let next=traceRef.current;
+    const events=e.nativeEvent.getCoalescedEvents?.();
+    if(events?.length){
+      for(const sample of events){
+        next=extend(g,sample.clientX,sample.clientY);
+        traceRef.current=next;
+      }
     }
-    draw(addTile(puzzle,traceRef.current,i,found));
+    next=extend(g,e.clientX,e.clientY);
+    draw(next);
   }
   function pointerEnd(e,release){
     const g=gesture.current;
     if(!g||g.id!==e.pointerId)return;
     gesture.current=null;
-    if(!release){if(g.moved)draw(g.before);return;}
-    if(!g.moved){tap(g.from);return;}
-    const end=cellAt(e), next= end===null ? traceRef.current:addTile(puzzle,traceRef.current,end,found);
+    if(!release){draw(g.before);return;}
+    const next=extend(g,e.clientX,e.clientY);
+    if(!g.moved){tap(g.from,g.before);return;}
     draw(next);commit(next,true);
   }
   function keys(e,i){
@@ -167,7 +194,7 @@ export default function Game(){
   function undo(){
     if(traceRef.current.length){draw([]);setMessage('Trace cleared.');return;}
     if(!found.length)return;
-    setGame({...game,found:found.slice(0,-1),finish:null});setNow(Date.now());
+    setGame({...game,found:found.slice(0,-1),finish:null});
     setMessage('Last word removed.');
   }
   function reset(newBoard){
@@ -198,17 +225,9 @@ export default function Game(){
   found.forEach(i=>puzzle.entries[i].trace.forEach(n=>ownership.set(n,i)));
   const activeCell=cursor??puzzle.cells.findIndex(Boolean);
   return <>
-    <a className="skip" href="#game">Skip to puzzle</a>
-    <header className="top"><div className="top-inner">
-      <a className="logo" href="/unlimited/8x8"><span className="mark"><Icon name="weave"/></span> wordweave<span className="dot">.</span></a>
-      <button className="quiet help" onClick={()=>helpDialog.current.showModal()}><Icon name="help"/> <span>How to play</span></button>
-    </div></header>
-    <main id="game">
-      <div className="kicker"><span className="light"/> UNLIMITED PUZZLES</div>
-      <div className="intro"><h1>Wordweave <em>8×8</em></h1><p>Find the words. Fill the board.</p></div>
       <div className="desk">
         <section className="play" aria-label="Puzzle board">
-          <div className="game-meta"><div><span className="badge">8 × 8</span> <span className="mode">Puzzle {game.seed.toString(36).toUpperCase()}</span></div><span className="clock" aria-label={'Time '+time}>{time}</span></div>
+          <div className="game-meta"><div><span className="badge">8 × 8</span> <span className="mode">Puzzle {game.seed.toString(36).toUpperCase()}</span></div><Clock start={game.start} finish={game.finish}/></div>
           <div ref={board} className="board" aria-label="Letter board" aria-describedby="instruction" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e,true)} onPointerCancel={e=>pointerEnd(e,false)} onLostPointerCapture={e=>pointerEnd(e,false)}>
             {puzzle.cells.map((letter,i)=>letter
               ? <button className={'cell '+(ownership.has(i)?'locked':'')+(trace.includes(i)?bad?' invalid':' tracing':'')} key={i} data-cell={i} tabIndex={activeCell===i?0:-1} onFocus={()=>setCursor(i)}
@@ -221,8 +240,8 @@ export default function Game(){
             </svg>
           </div>
           <div className="controls">
-            <button onClick={giveHint} disabled={done}><Icon name="bulb"/> Hint{game.hints>0&&' '+game.hints}</button>
-            <button onClick={undo} disabled={done||(!found.length&&!trace.length)}><Icon name="undo"/> Undo</button>
+            <button onClick={giveHint} disabled={!ready||done}><Icon name="bulb"/> Hint{game.hints>0&&' '+game.hints}</button>
+            <button onClick={undo} disabled={!ready||done||(!found.length&&!trace.length)}><Icon name="undo"/> Undo</button>
             <button onClick={()=>ask(false)} disabled={!found.length&&!trace.length&&!game.hints}><Icon name="reset"/> Reset</button>
           </div>
           <p className="live" role="status">{message}</p>
@@ -236,21 +255,12 @@ export default function Game(){
             </li>)}
           </ol>
           {done&&<div className="result"><strong>{staleBest===game.seed?'New best time!':'Puzzle solved!'}</strong><span>{time} · {game.hints} {game.hints===1?'hint':'hints'}</span><button className="quiet" onClick={share}>Share result ↗</button></div>}
-          <button className="primary" onClick={()=>ask(true)}><Icon name="new"/> New puzzle</button>
+          <button className="primary" onClick={()=>ask(true)} disabled={!ready}><Icon name="new"/> New puzzle</button>
           {!done&&<button className="quiet share" onClick={share}>Share this puzzle ↗</button>}
           {best!==null&&!done&&<p className="best">Best without hints: {elapsed(best)}</p>}
           <p className="instruction" id="instruction">Drag or tap letters to trace a word. Go up, down, left or right, and use every open tile once.</p>
         </aside>
       </div>
-    </main>
-    <footer>WORDWEAVE <span>01 / THE WORD GRID</span></footer>
-    <dialog ref={helpDialog}>
-      <form method="dialog"><button className="close" aria-label="Close">×</button></form>
-      <p className="eyebrow">THE RULES</p><h2>One grid. No spare letters.</h2>
-      <ol><li>Find the hidden words. Each row of slots shows one word’s length.</li><li>Trace with a finger or mouse and release, or tap letters one at a time. Letters connect horizontally or vertically, never diagonally.</li><li>Go around the dark blocks. Every letter belongs to exactly one answer.</li></ol>
-      <p><strong>Keyboard:</strong> Tab to the board. Move with arrows, add or submit with Enter or Space, and use Backspace to shorten the trace or Esc to clear it.</p>
-      <form method="dialog"><button className="primary">Play</button></form>
-    </dialog>
     <dialog ref={confirmDialog}>
       <p className="eyebrow">START OVER?</p><h2>Clear this progress?</h2>
       <p>Your current words, time and hints won’t carry over.</p>
