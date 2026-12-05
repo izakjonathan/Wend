@@ -257,19 +257,25 @@ export default function Game({initialPuzzle}){
         </section>
         <aside className="side">
           <div className="progress"><h1>{done?'All found':'Hidden words'}</h1><span>{found.length} / {puzzle.entries.length}</span></div>
+          <div className="clue-space" data-word-count={puzzle.entries.length} style={{
+            '--word-count':puzzle.entries.length,
+            '--clue-rows':Math.ceil(puzzle.entries.length/2),
+            '--longest-word':puzzle.entries.at(-1).word.length,
+          }}>
           <ol className="words">
             {puzzle.entries.map(({word},i)=><li className={found.includes(i)?'revealed':''} key={i} aria-label={found.includes(i)?word:word.length+' letters'} style={{'--chip':wordColor(i)}}>
               <span className="slots" aria-hidden="true">{Array.from(word,(c,j)=><span key={j}>{found.includes(i)?c:''}</span>)}</span>
             </li>)}
           </ol>
+          </div>
           {done&&<div className="result"><strong>{staleBest===game.seed?'New best time!':'Puzzle solved!'}</strong><span>{time} · {game.hints} {game.hints===1?'hint':'hints'}</span></div>}
+          {best!==null&&!done&&<p className="best">Best without hints: {elapsed(best)}</p>}
           <div className="game-actions">
             <button className="primary" onClick={()=>ask(true)} disabled={!ready}><Icon name="new"/> New puzzle</button>
             <button className="quiet share" onClick={share} aria-label={done?'Share result':'Share this puzzle'}>
               <span className="share-wide">{done?'Share result':'Share this puzzle'}</span><span className="share-short">Share</span> ↗
             </button>
           </div>
-          {best!==null&&!done&&<p className="best">Best without hints: {elapsed(best)}</p>}
         </aside>
       </div>
     <dialog ref={confirmDialog}>

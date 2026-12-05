@@ -44,6 +44,7 @@
   --right: max(var(--gutter), env(safe-area-inset-right));
 }
 * { box-sizing: border-box }
+html { background: var(--bg) }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.35 var(--sans) }
 button, a { -webkit-tap-highlight-color: transparent }
 button { color: inherit; font: inherit; cursor: pointer }
@@ -59,7 +60,7 @@ h1,h2 { font-size: clamp(1.3rem, 3vw, 1.9rem); font-weight: 650; letter-spacing:
 .skip:focus { top: 1rem; z-index: 8; background: var(--bg); padding: .5rem }
 #game:focus { outline: none }
 
-.top { padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--rule) }
+.top { padding-top: env(safe-area-inset-top); background: var(--bg) }
 .top-inner,main {
   width: min(calc(100% - var(--left) - var(--right)), var(--shell));
   margin-left: max(var(--left), calc((100% - var(--shell)) / 2));
@@ -107,7 +108,7 @@ main { padding-block: 24px max(16px, env(safe-area-inset-bottom)) }
 @media (hover:hover) {
   .cell:hover:not(.locked):not(.tracing):not(.invalid)::before { background: var(--tile-hover) }
 }
-.controls { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-bottom: 1px solid var(--rule) }
+.controls { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .controls button {
   display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
   background: none; border: 0; padding: 4px; font-size: .87rem; font-weight: 650;
@@ -116,7 +117,7 @@ main { padding-block: 24px max(16px, env(safe-area-inset-bottom)) }
 .controls button:not(:disabled):hover { background: var(--hover) }
 .live { min-height: 1.4em; line-height: 1.4; margin-top: 4px; color: var(--muted); font-size: .78rem }
 
-.side { border-top: 1px solid var(--rule); padding-top: 10px; margin-top: 31px }
+.side { padding-top: 10px; margin-top: 31px }
 .progress>span { color: var(--accent); font-size: .89rem }
 /* One filled chip per letter; all rows share the same chip size. */
 .words { list-style: none; padding: 0; margin: 11px 0 16px; display: grid; gap: 6px }
@@ -140,6 +141,8 @@ main { padding-block: 24px max(16px, env(safe-area-inset-bottom)) }
   margin-bottom: 13px; padding: 10px 12px; background: var(--result);
 }
 .result span { font-size: .84rem }
+.game-actions .primary,.game-actions .share { border-radius: 999px }
+.game-actions .share { padding-inline: 14px; border: 1px solid var(--rule) }
 .share-short { display: none }
 
 dialog {
@@ -157,7 +160,7 @@ dialog p { font-size: .93rem; margin-block: 10px }
     --shell: 480px;
     --gutter: 12px;
     --game-bar: 44px;
-    --available: calc(100dvh - var(--game-bar) - 1px - env(safe-area-inset-top));
+    --available: calc(100dvh - var(--game-bar) - env(safe-area-inset-top));
   }
   .top-inner { height: var(--game-bar) }
   .logo { font-size: 1.17rem }
@@ -165,9 +168,9 @@ dialog p { font-size: .93rem; margin-block: 10px }
     height: var(--available);
     /* In unusually small or zoomed viewports, allow overflow rather than hiding controls. */
     min-height: 370px;
-    padding-block: 4px max(5px,env(safe-area-inset-bottom));
+    padding-block: 4px max(8px,env(safe-area-inset-bottom));
   }
-  .desk { display: flex; flex-direction: column; align-items: stretch; max-height: 100%; gap: 5px }
+  .desk { display: flex; flex-direction: column; align-items: stretch; height: 100%; gap: 5px }
   .play { min-height: 0; min-width: 0; flex: 0 1 auto; position: relative; display: flex; flex-direction: column }
   .game-meta { flex: 0 0 24px; min-height: 24px; margin-bottom: 3px }
   .board-slot {
@@ -182,29 +185,66 @@ dialog p { font-size: .93rem; margin-block: 10px }
     margin: 0; height: 24px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .live:not(:empty) { background: var(--bg) }
-  .side { flex: 0 0 auto; margin: 0; padding-top: 5px; border-top: 0 }
-  .progress h1 { font-size: 1.15rem }
-  .words {
-    grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 10px;
-    margin: 6px 0 7px;
+  .side {
+    flex: 1 0 auto; display: flex; flex-direction: column;
+    margin: 0; padding-top: 5px; gap: 5px; min-height: 0;
   }
-  .slots { gap: 2px }
-  .slots>span { width: min(17px,calc((100% - 20px)/11)); border-radius: 5px; font-size: .59rem }
+  .progress h1 { font-size: 1.15rem }
+  .clue-space {
+    flex: 1 1 0; container: clue-room / size;
+    min-height: calc(var(--clue-rows) * 11px + (var(--clue-rows) - 1) * 3px);
+  }
+  .words {
+    --rows: var(--clue-rows);
+    --row-gap: 3px;
+    --chip-gap: 2px;
+    height: 100%; grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-rows: repeat(var(--rows),minmax(0,1fr));
+    gap: var(--row-gap) 10px; margin: 0;
+  }
+  .slots {
+    --available-width: calc((100% - (var(--longest-word) - 1) * var(--chip-gap)) / var(--longest-word));
+    --available-height: calc((100cqh - (var(--rows) - 1) * var(--row-gap)) / var(--rows));
+    height: 100%; gap: var(--chip-gap); align-items: center;
+  }
+  .slots>span {
+    flex: 0 0 min(var(--available-width),var(--available-height),30px);
+    width: auto; height: auto; border-radius: clamp(4px,2vw,9px); font-size: .64rem;
+  }
   .game-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(76px,.46fr); gap: 6px }
   .game-actions .primary { padding-inline: 5px; font-size: .85rem; min-width: 0; white-space: nowrap }
   .share { padding-inline: 4px; border: 1px solid var(--rule) }
   .share-wide { display: none }
   .share-short { display: inline }
   .result {
-    display: flex; flex-wrap: nowrap; gap: 5px; margin: 0 0 4px; padding: 3px 6px;
+    display: flex; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 3px 6px;
   }
   .result strong,.result span,.best { font-size: .74rem; line-height: 1.3 }
-  .best { margin-top: 3px }
+  .best { margin: 0 }
 }
-@media (max-width:680px) and (min-height:685px) {
-  .words { gap: 5px 13px; margin-block: 7px 10px }
-  .slots { gap: 3px }
-  .slots>span { width: min(21px,calc((100% - 30px)/11)); border-radius: 7px }
+/* Use one clue per row only when there is enough room for larger markers. */
+@media (max-width:680px) and (orientation:portrait) {
+  @container clue-room (min-height:128px) {
+    .clue-space[data-word-count="5"] .words {
+      --rows: var(--word-count); --row-gap: 4px; --chip-gap: 4px;
+      grid-template-columns: minmax(0,1fr);
+    }
+    .clue-space[data-word-count="5"] .slots>span { font-size: .8rem }
+  }
+  @container clue-room (min-height:151px) {
+    .clue-space[data-word-count="6"] .words {
+      --rows: var(--word-count); --row-gap: 4px; --chip-gap: 4px;
+      grid-template-columns: minmax(0,1fr);
+    }
+    .clue-space[data-word-count="6"] .slots>span { font-size: .8rem }
+  }
+  @container clue-room (min-height:175px) {
+    .clue-space[data-word-count="7"] .words {
+      --rows: var(--word-count); --row-gap: 4px; --chip-gap: 4px;
+      grid-template-columns: minmax(0,1fr);
+    }
+    .clue-space[data-word-count="7"] .slots>span { font-size: .8rem }
+  }
 }
 @media (orientation:landscape) and (max-height:560px) and (min-width:520px) and (max-width:1100px) {
   :root { --shell: 850px }
@@ -212,7 +252,7 @@ dialog p { font-size: .93rem; margin-block: 10px }
   .desk { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); height: 100%; gap: clamp(12px,4vw,36px) }
   .play { height: 100% }
   .board-slot { height: auto; flex: 1 1 0; min-height: 132px }
-  .side { align-self: center }
+  .side { align-self: stretch; min-height: 0; padding-top: 0 }
 }
 
 .settings { position: relative; z-index: 5 }
