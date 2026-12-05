@@ -74,6 +74,16 @@ export default function Game({initialPuzzle}){
     setReady(true);
   },[]);
   useEffect(()=>{
+    const grid=board.current;
+    // Touch moves keep their original target even if the finger leaves the grid.
+    // Cancel only those moves; touches elsewhere still scroll, and taps still work.
+    const stopBoardScroll=event=>{
+      if(event.cancelable)event.preventDefault();
+    };
+    grid.addEventListener('touchmove',stopBoardScroll,{passive:false});
+    return ()=>grid.removeEventListener('touchmove',stopBoardScroll);
+  },[]);
+  useEffect(()=>{
     if(ready) try {localStorage.setItem(KEY,JSON.stringify(game));} catch {}
   },[game,ready]);
 
