@@ -66,7 +66,6 @@ h1,h2 { font-size: clamp(1.3rem, 3vw, 1.9rem); font-weight: 650; letter-spacing:
 }
 .top-inner { height: 51px; display: flex; align-items: center; justify-content: space-between }
 .logo { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: 1.3rem; font-weight: 700; letter-spacing: -.07em; text-decoration: none }
-.mark { color: var(--accent); display: grid; place-items: center; width: 23px; height: 27px }
 .dot { color: var(--accent); margin-left: -6px }
 .quiet { min-height: 44px; border: 0; background: none; color: var(--accent); padding: 8px 0; font-size: .86rem; font-weight: 650 }
 .quiet:hover { text-decoration: underline }

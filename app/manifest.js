@@ -9,6 +9,6 @@ export default function manifest() {
     display: 'standalone',
     background_color: '#f6f1e7',
     theme_color: '#f6f1e7',
-    icons: [{src:'/icon.svg', sizes:'any', type:'image/svg+xml'}],
+    icons: [{src:'/icon.svg?v=2', sizes:'any', type:'image/svg+xml'}],
   };
 }
