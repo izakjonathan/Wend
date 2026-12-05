@@ -4,10 +4,7 @@ import {addTile,generate,hint,matching} from '../../../lib/puzzle.mjs';
 
 const KEY = 'wordweave-v1';
 const initial = seed => ({seed,found:[],hints:0,start:null,finish:null});
-const palette = [
-  ['#4160b9','#dbe4ff'],['#90610f','#ffdea0'],['#8d4073','#f9dced'],['#1a735f','#c6efd9'],
-  ['#ac4837','#ffdcd4'],['#6651a0','#e8dfff'],['#34717e','#ceeff3']
-];
+const wordColor = i => 'var(--word-'+(i+1)+')';
 const paths = {
   new:'M20 6v5h-5M4 18v-5h5M5 10a7 7 0 0 1 11-5l4 4M19 14a7 7 0 0 1-11 5l-4-4',
   bulb:'M9 18h6m-5 3h4M8 15a6 6 0 1 1 8 0l-1 1H9z',
@@ -245,8 +242,8 @@ export default function Game({initialPuzzle}){
                   onKeyDown={e=>keys(e,i)} onClick={e=>{if(e.detail===0&&!done)tap(i);}}><span>{letter}</span></button>
               : <span className="wall" key={i} aria-hidden="true"/>)}
             <svg className="ribbons" viewBox="0 0 8 8" aria-hidden="true">
-              {found.map(i=><polyline key={i} points={puzzle.entries[i].trace.map(n=>point(n).join(',')).join(' ')} stroke={palette[i][1]} />)}
-              {trace.length>0&&(trace.length===1?<circle cx={point(trace[0])[0]} cy={point(trace[0])[1]} r=".39" fill={bad?'#ffcbc1':'#d7cafa'}/>:<polyline points={trace.map(n=>point(n).join(',')).join(' ')} stroke={bad?'#ffcbc1':'#d7cafa'}/>)}
+              {found.map(i=><polyline key={i} points={puzzle.entries[i].trace.map(n=>point(n).join(',')).join(' ')} stroke={wordColor(i)} />)}
+              {trace.length>0&&(trace.length===1?<circle cx={point(trace[0])[0]} cy={point(trace[0])[1]} r=".39" fill={bad?'var(--invalid)':'var(--trace)'}/>:<polyline points={trace.map(n=>point(n).join(',')).join(' ')} stroke={bad?'var(--invalid)':'var(--trace)'}/>)}
             </svg>
           </div>
           <div className="controls">
@@ -259,8 +256,7 @@ export default function Game({initialPuzzle}){
         <aside className="side">
           <div className="progress"><h1>{done?'All found':'Hidden words'}</h1><span>{found.length} / {puzzle.entries.length}</span></div>
           <ol className="words">
-            {puzzle.entries.map(({word},i)=><li className={found.includes(i)?'revealed':''} key={i} aria-label={found.includes(i)?word:word.length+' letters'} style={{'--ink':palette[i][0],'--chip':palette[i][1]}}>
-              <span className="word-num">{String(i+1).padStart(2,'0')}</span>
+            {puzzle.entries.map(({word},i)=><li className={found.includes(i)?'revealed':''} key={i} aria-label={found.includes(i)?word:word.length+' letters'} style={{'--chip':wordColor(i)}}>
               <span className="slots" aria-hidden="true">{Array.from(word,(c,j)=><span key={j}>{found.includes(i)?c:''}</span>)}</span>
             </li>)}
           </ol>

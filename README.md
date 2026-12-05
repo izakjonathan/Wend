@@ -18,3 +18,5 @@ npm run build
 ```
 
 Open `/unlimited/8x8`. The root redirects there. For Vercel, import the repository with the Next.js preset and Node.js 24; no additional configuration.
+
+Open **Settings → UI Studio** to adjust the site, grid, clue and found-word colors. The palette applies live and is saved in this browser without changing puzzle progress or other players’ settings.
