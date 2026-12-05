@@ -90,3 +90,38 @@ test('new boards feature familiar words without trading away coverage or uniquen
   assert.ok(short/total>=.29&&short/total<=.36);
   assert.deepEqual(generate(4294967295,2),generate(4294967295,2));
 });
+
+test('version 3 starts at three letters and never repeats a word length',async()=>{
+  const {FAMILIAR_WORDS}=await import('../lib/familiar-words.mjs');
+  const words=new Set(FAMILIAR_WORDS), mixes=new Set();
+  for(let i=0;i<1000;i++){
+    const {cells,entries}=generate(Math.imul(i,0x9e3779b9)>>>0,3);
+    const lengths=entries.map(e=>e.word.length);
+    assert.equal(lengths[0],3);
+    assert.ok(lengths.length===6||lengths.length===7);
+    assert.ok(lengths.at(-1)<=11);
+    assert.deepEqual(lengths,[...new Set(lengths)].sort((a,b)=>a-b));
+    mixes.add(lengths.join(','));
+    const used=entries.flatMap(e=>e.trace);
+    assert.equal(used.length,cells.filter(Boolean).length);
+    assert.equal(new Set(used).size,used.length);
+    assert.equal(solutionCount(cells,lengths,3),1);
+    for(const entry of entries){
+      assert.ok(words.has(entry.word));
+      assert.equal(entry.trace.map(n=>cells[n]).join(''),entry.word);
+      assert.ok(entry.trace.slice(1).every((n,j)=>NEIGHBORS[entry.trace[j]].includes(n)));
+    }
+  }
+  assert.ok(mixes.size>=10);
+});
+
+test('version 2 challenge links keep their exact boards',async()=>{
+  const {createHash}=await import('node:crypto');
+  for(const [seed,expected] of [
+    [0,'b3bb1ac18e2d00f6929d4648309b0b2cab3ff866a3b23a07c82da63ed8db0c4a'],
+    [20261206,'a5c682d60dcf8c53eb27f786b60613ccd1b7f4f4eeff8a90c4d0854ad17b60d7'],
+    [4294967295,'6cf8ff3506ed7b7484bcd57d24157a6e3431072bce64333e141a7df3e7cfd044'],
+  ]){
+    assert.equal(createHash('sha256').update(JSON.stringify(generate(seed,2))).digest('hex'),expected);
+  }
+});

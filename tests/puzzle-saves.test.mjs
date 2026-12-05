@@ -8,7 +8,9 @@ const memory=()=>{
 };
 test('shared URLs preserve both puzzle versions',()=>{
   const url='https://example.test/unlimited/8x8';
-  const original={seed:4294967295,version:1}, current={seed:0,version:2};
+  const original={seed:4294967295,version:1}, current={seed:0,version:3};
+  const previous={seed:0,version:2};
+  assert.deepEqual(challenge(boardURL(url,previous).search),previous);
   assert.deepEqual(challenge(boardURL(url,original).search),original);
   assert.deepEqual(challenge(boardURL(url,current).search),current);
   assert.equal(challenge('?p=4294967296&v=2'),null);
