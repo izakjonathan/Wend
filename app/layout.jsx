@@ -9,5 +9,6 @@ export const metadata = {
 export const viewport = {themeColor:'#f6f1e7',viewportFit:'cover'};
 
 export default function Layout({children}) {
-  return <html lang="en" className={GeistSans.variable}><body>{children}</body></html>;
+  const licensedFont = process.env.WORDWEAVE_WEBFONT_KEY ? " agilera-enabled" : "";
+  return <html lang="en" className={GeistSans.variable + licensedFont}><body>{children}</body></html>;
 }

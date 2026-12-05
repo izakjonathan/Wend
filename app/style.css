@@ -1,3 +1,12 @@
+@font-face {
+  font-family: Agilera;
+  src: url("/fonts/agilera.woff") format("woff");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root.agilera-enabled { --display: Agilera, var(--sans) }
+
 :root {
   color-scheme: light;
   --bg: #f6f1e7;
@@ -24,6 +33,7 @@ button:disabled { opacity: .43; cursor: default }
 svg { width: 1.15em; height: 1.15em; vertical-align: middle }
 h1,h2,p { margin: 0 }
 h1,h2,.logo,.result strong { font-family: var(--display); font-synthesis: none }
+.agilera-enabled :is(h1,h2,.logo,.result strong) { font-weight: 400; letter-spacing: -.025em }
 h1,h2 { font-size: clamp(1.3rem, 3vw, 1.9rem); font-weight: 650; letter-spacing: -.055em; line-height: 1.05 }
 .skip { position: absolute; top: -100px; left: 1rem }
 .skip:focus { top: 1rem; z-index: 8; background: var(--bg); padding: .5rem }
@@ -65,7 +75,7 @@ main { padding-block: 24px max(16px, env(safe-area-inset-bottom)) }
 .board {
   position: relative; display: grid; grid-template-columns: repeat(8,minmax(0,1fr));
   grid-template-rows: repeat(8,minmax(0,1fr)); aspect-ratio: 1;
-  border: 1px solid var(--wall); isolation: isolate; overflow: hidden;
+  border: 1px solid var(--wall); border-radius: 5px; isolation: isolate; overflow: hidden;
   touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none;
   background: var(--tile);
 }
