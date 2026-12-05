@@ -1,3 +1,4 @@
+import {GeistSans} from 'geist/font/sans';
 import './style.css';
 
 export const metadata = {
@@ -8,5 +9,5 @@ export const metadata = {
 export const viewport = {themeColor:'#f6f1e7',viewportFit:'cover'};
 
 export default function Layout({children}) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en" className={GeistSans.variable}><body>{children}</body></html>;
 }

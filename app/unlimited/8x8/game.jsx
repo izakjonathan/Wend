@@ -238,7 +238,7 @@ export default function Game({initialPuzzle}){
       <div className="desk">
         <section className="play" aria-label="Puzzle board">
           <div className="game-meta"><div><span className="badge">8 × 8</span> <span className="mode">Puzzle {game.seed.toString(36).toUpperCase()}</span></div><Clock start={game.start} finish={game.finish}/></div>
-          <div ref={board} className="board" aria-label="Letter board" aria-describedby="instruction" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e,true)} onPointerCancel={e=>pointerEnd(e,false)} onLostPointerCapture={e=>pointerEnd(e,false)}>
+          <div ref={board} className="board" aria-label="Letter board" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e,true)} onPointerCancel={e=>pointerEnd(e,false)} onLostPointerCapture={e=>pointerEnd(e,false)}>
             {puzzle.cells.map((letter,i)=>letter
               ? <button className={'cell '+(ownership.has(i)?'locked':'')+(trace.includes(i)?bad?' invalid':' tracing':'')} key={i} data-cell={i} tabIndex={activeCell===i?0:-1} onFocus={()=>setCursor(i)}
                   aria-label={letter+', row '+(Math.floor(i/8)+1)+', column '+(i%8+1)+(ownership.has(i)?', found':'')} aria-pressed={trace.includes(i)||ownership.has(i)}
@@ -257,7 +257,7 @@ export default function Game({initialPuzzle}){
           <p className="live" role="status">{message}</p>
         </section>
         <aside className="side">
-          <div className="progress"><div><p className="eyebrow">THE GRID</p><h2>{done?'All found':'Hidden words'}</h2></div><span>{found.length} / {puzzle.entries.length}</span></div>
+          <div className="progress"><h1>{done?'All found':'Hidden words'}</h1><span>{found.length} / {puzzle.entries.length}</span></div>
           <ol className="words">
             {puzzle.entries.map(({word},i)=><li className={found.includes(i)?'revealed':''} key={i} aria-label={found.includes(i)?word:word.length+' letters'} style={{'--ink':palette[i][0],'--chip':palette[i][1]}}>
               <span className="word-num">{String(i+1).padStart(2,'0')}</span>
@@ -268,14 +268,13 @@ export default function Game({initialPuzzle}){
           <button className="primary" onClick={()=>ask(true)} disabled={!ready}><Icon name="new"/> New puzzle</button>
           {!done&&<button className="quiet share" onClick={share}>Share this puzzle ↗</button>}
           {best!==null&&!done&&<p className="best">Best without hints: {elapsed(best)}</p>}
-          <p className="instruction" id="instruction">Drag or tap letters to trace a word. Go up, down, left or right, and use every open tile once.</p>
         </aside>
       </div>
     <dialog ref={confirmDialog}>
-      <p className="eyebrow">START OVER?</p><h2>Clear this progress?</h2>
+      <h2>Clear this progress?</h2>
       <p>Your current words, time and hints won’t carry over.</p>
       <form method="dialog" className="confirm">
-        <button className="quiet" autoFocus>Keep playing</button>
+        <button className="quiet" autoFocus>Cancel</button>
         <button className="primary" onClick={()=>reset(pending.current)}>Clear progress</button>
       </form>
     </dialog>
